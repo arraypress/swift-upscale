@@ -12,7 +12,7 @@ LICENCE — read before running. CodeFormer's code and weights are under the NTU
 use only (research, education, personal); redistribution must keep the licence. So this asset is never uploaded,
 hosted or downloaded by any tool: this script fetches the authors' own checkpoint (github.com/sczhou/CodeFormer/
 releases/download/v0.1.0/codeformer.pth, SHA-256 1009e537…5684b7) when no --checkpoint is given, builds the asset
-here, and deletes the checkpoint it fetched (--keep keeps it). `img restore --faces codeformer` runs it only after
+here, and deletes the checkpoint it fetched (--keep keeps it). `img restore --face-model codeformer` runs it only after
 a person at a terminal has accepted the licence with `img restore accept` — the script does not accept for you.
 
 One entry point, `main`: `x` [1,3,512,512] RGB in 0…1 — a face aligned to the FFHQ five-point template — and `w`
