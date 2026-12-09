@@ -71,23 +71,19 @@ public actor CoreAIUpscaler: Upscaler {
                         isCancelled: (@Sendable () -> Bool)? = nil,
                         progress: (@Sendable (Double) -> Void)? = nil) async throws(UpscaleError) -> CIImage? {
         guard let (source, width, height) = Tiling.normalised(image) else { return nil }
-        let size = tile * scale
         let bounds = CGRect(x: 0, y: 0, width: width * scale, height: height * scale)
-        let xs = Tiling.origins(width, tile: tile, overlap: Self.overlap)
-        let ys = Tiling.origins(height, tile: tile, overlap: Self.overlap)
-        let total = xs.count * ys.count
-        let canvas = TileCanvas(width: width * scale, height: height * scale)
-        var done = 0
-        for (row, y) in ys.enumerated() {
-            for (column, x) in xs.enumerated() {
-                if isCancelled?() == true || Task.isCancelled { return nil }
-                let upscaled = try await run(Tiling.crop(source, x: x, y: y, tile: tile))
-                canvas.paint(upscaled, size: size, x: x * scale, y: y * scale,
-                             feather: Self.overlap * scale, left: column > 0, bottom: row > 0)
-                done += 1
-                progress?(Double(done) / Double(total))
+        let painted: TileCanvas?
+        do {
+            painted = try await Tiling.paint(source, width: width, height: height, tile: tile, scale: scale,
+                                             overlap: Self.overlap, isCancelled: isCancelled, progress: progress) {
+                try await self.run($0)
             }
+        } catch let error as UpscaleError {
+            throw error
+        } catch {
+            throw .inference("\(error)")
         }
+        guard let canvas = painted else { return nil }
         let picture = canvas.image(colorSpace: space)
         return colourMatch ? matched(picture, to: source, bounds: bounds) : picture
     }
@@ -113,31 +109,16 @@ public actor CoreAIUpscaler: Upscaler {
             guard let array = outputs.remove(outputName)?.ndArray else {
                 throw UpscaleError.inference("the model returned no \(outputName)")
             }
-            result = try Self.floats(array, count: 3 * outCount)
+            guard let values = TileTensor.floats(array, count: 3 * outCount) else {
+                throw UpscaleError.inference("unexpected output precision \(array.scalarType)")
+            }
+            result = values
         } catch let error as UpscaleError {
             throw error
         } catch {
             throw .inference("\(error)")
         }
         return TileTensor.rgba(planar: result, count: outCount, signed: signed)
-    }
-
-    /// An output array's values as Float, whatever its precision.
-    private static func floats(_ array: NDArray, count: Int) throws(UpscaleError) -> [Float] {
-        var out = [Float](repeating: 0, count: count)
-        switch array.scalarType {
-        case .float16:
-            array.view(as: Float16.self).withUnsafePointer { pointer, _, _ in
-                for i in 0..<count { out[i] = Float(pointer[i]) }
-            }
-        case .float32:
-            array.view(as: Float.self).withUnsafePointer { pointer, _, _ in
-                out.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: pointer, count: count) }
-            }
-        default:
-            throw .inference("unexpected output precision \(array.scalarType)")
-        }
-        return out
     }
 
     /// `upscaled` with each channel's mean and spread matched to a plain

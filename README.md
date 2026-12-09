@@ -43,6 +43,41 @@ labelled the two CC BY-NC-SA models BSD-3.
 Tiles overlap and are painted in scan order with ramped seams (total weight always 1). Requirements:
 **macOS 27 / iOS 27** (Core AI) since 2.0, Swift 6.2. 1.x stays on macOS 26 with Real-ESRGAN only.
 
+## Restoration (2.2): faces and blur in old photographs
+
+`FaceRestorer` and `Deblurrer` are what `img restore` runs (scratches are swift-inpaint's
+`ScratchDetector` + LaMa). Both are Core AI, exported from the authors' weights by `Tools/` and checked
+against PyTorch float32.
+
+```swift
+let faces = try await FaceRestorer(model: .gfpgan, url: gfpganURL)     // RestoreCatalog.gfpgan: where to fetch it
+let result = try await faces.restore(photo, monochrome: true)           // result.image, result.faces (boxes)
+
+let deblur = try await Deblurrer(url: restormerURL)
+if (BlurMeasure.score(of: photo) ?? 0) >= Deblurrer.blurThreshold { sharp = try await deblur.deblur(photo) }
+```
+
+| | Model | Licence | Parity (fp16 vs PyTorch) | Measured |
+|---|---|---|---|---|
+| Faces (default) | GFPGAN v1.4 | Apache-2.0 | 55–62 dB | 40 damaged CelebA-HQ faces: LPIPS 0.627 → 0.355 |
+| Faces (opt-in) | CodeFormer | **NTU S-Lab 1.0 — non-commercial**, never published | 43–53 dB | the same as GFPGAN (0.314 vs 0.316 in PyTorch) |
+| Deblur | Restormer, defocus | MIT | 69–75 dB | 12 Kodak, disc r 6: 23.5 → 24.8 dB, LPIPS 0.539 → 0.313 |
+
+- **Faces:** Vision finds each face; five landmarks align it to the FFHQ template (512²); the model
+  redraws it; it is painted back under facexlib's soft square, cut to Vision's person matte, keeping the
+  original's tone at scales over 32 px. The whole square scores better on CelebA (0.322, the synthetic
+  damage around the head gets cleaned too) but in a grainy print the smooth square showed against the
+  backdrop. `monochrome` changes only lightness, so a sepia print stays sepia. ~0.1 s a face.
+- **Deblur:** 512 px tiles sharing 64 px; it also sharpens what is already sharp (a clean picture came back
+  at 28.7 dB of itself), so `BlurMeasure` (Crété-Roffet) gates it: sharp pictures score 0.18–0.30, blurred
+  0.36–0.70. ~1 s for 768×512.
+- **CodeFormer** is built on the user's own Mac: `uv run Tools/export_codeformer.py --install` fetches
+  the authors' checkpoint (pinned by sha256), exports it into `~/Library/Application Support/img/` and
+  deletes the checkpoint. `img restore accept` records a person's acceptance of its licence.
+- **Not adopted:** PMRF (2025, MIT) — LPIPS 0.405 vs GFPGAN's 0.395 on the same faces at ~60 s a face;
+  Restormer's motion model and NAFNet (GoPro) — little or no gain on defocus; GFPGAN on the deblurred
+  picture — worse (0.338 vs 0.316), so faces are read from the picture before deblurring.
+
 ## Core ML or Core AI (2.1)
 
 Every ESRGAN-family model was exported to Core AI from its authors' original weights and checked

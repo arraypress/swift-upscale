@@ -43,4 +43,29 @@ enum Tiling {
             .cropped(to: CGRect(x: x, y: y, width: tile, height: tile))
             .transformed(by: CGAffineTransform(translationX: -CGFloat(x), y: -CGFloat(y)))
     }
+
+    /// Runs a fixed-tile model over `source` (`width` × `height`, at the
+    /// origin) in scan order and paints each result into one canvas `scale`
+    /// times the size. `nil` when `isCancelled` says so between tiles.
+    static func paint(_ source: CIImage, width: Int, height: Int, tile: Int, scale: Int, overlap: Int,
+                      isCancelled: (@Sendable () -> Bool)?, progress: (@Sendable (Double) -> Void)?,
+                      isolation: isolated (any Actor)? = #isolation,
+                      run: (CIImage) async throws -> [UInt8]) async rethrows -> TileCanvas? {
+        let xs = origins(width, tile: tile, overlap: overlap)
+        let ys = origins(height, tile: tile, overlap: overlap)
+        let total = xs.count * ys.count
+        let canvas = TileCanvas(width: width * scale, height: height * scale)
+        var done = 0
+        for (row, y) in ys.enumerated() {
+            for (column, x) in xs.enumerated() {
+                if isCancelled?() == true || Task.isCancelled { return nil }
+                let result = try await run(crop(source, x: x, y: y, tile: tile))
+                canvas.paint(result, size: tile * scale, x: x * scale, y: y * scale,
+                             feather: overlap * scale, left: column > 0, bottom: row > 0)
+                done += 1
+                progress?(Double(done) / Double(total))
+            }
+        }
+        return canvas
+    }
 }

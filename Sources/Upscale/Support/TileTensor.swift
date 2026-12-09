@@ -9,6 +9,8 @@
 //  RGBA bytes.
 //
 
+import CoreAI
+
 /// Planar tensor values from interleaved RGBA bytes.
 enum TileTensor {
 
@@ -38,6 +40,25 @@ enum TileTensor {
             out[i * 4] = byte(values[i])
             out[i * 4 + 1] = byte(values[count + i])
             out[i * 4 + 2] = byte(values[2 * count + i])
+        }
+        return out
+    }
+
+    /// An output array's first `count` values as Float, whatever its
+    /// precision; `nil` for a precision the models do not return.
+    static func floats(_ array: NDArray, count: Int) -> [Float]? {
+        var out = [Float](repeating: 0, count: count)
+        switch array.scalarType {
+        case .float16:
+            array.view(as: Float16.self).withUnsafePointer { pointer, _, _ in
+                for i in 0..<count { out[i] = Float(pointer[i]) }
+            }
+        case .float32:
+            array.view(as: Float.self).withUnsafePointer { pointer, _, _ in
+                out.withUnsafeMutableBufferPointer { $0.baseAddress!.update(from: pointer, count: count) }
+            }
+        default:
+            return nil
         }
         return out
     }
