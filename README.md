@@ -55,6 +55,27 @@ in 2.0), and the new asset is exported from bunzero's original weights (RGB → 
 `UpscaleModel.scale` says which models enlarge; `upscaler(at:)` picks the runner by the file you give
 it, so a Core ML file installed by 2.0 or earlier still runs on Core ML.
 
+## DRCT-L — checked 2026-12-09, not adopted
+
+DRCT-L (Hsu et al., CVPRW 2024; MIT) has the best published classical ×4 numbers with released weights
+(Set5 / Set14 / Urban100 / Manga109: 33.37 / 29.54 / 28.70 / 33.14 dB, against HAT-L's 33.30 / 29.47 /
+28.60 / 33.09). `Tools/export_drct.py` converts the authors' `DRCT-L_X4.pth` to a 128-px float16 Core AI
+tile with SwinIR-L's contract (98 MB; at least 67.1 dB, mean 72.2 dB PSNR against PyTorch float32 over nine
+tiles). Through this library's tiling, against SwinIR-L real-world (Y PSNR / LPIPS, lower LPIPS better):
+
+| Input | SwinIR-L (default) | DRCT-L |
+|---|---|---|
+| Set5, bicubic ×4 | 28.47 / 0.167 | 33.07 / 0.160 |
+| Set14 | 25.97 / 0.225 | 29.55 / 0.260 |
+| Urban100 (first 20) | 22.94 / 0.195 | 28.47 / 0.161 |
+| 5 generated photos, clean ×4 | 27.31 / 0.225 | 30.26 / 0.262 |
+| the same, noise σ 4 + JPEG q60 | 25.52 / 0.310 | 26.81 / **0.558** |
+
+DRCT-L reproduces the paper on clean bicubic input, but it is trained on exactly that: on the photos it
+looks softer (worse LPIPS) and on a noisy JPEG it enlarges the noise and the blocks. Speed is the same
+(1024 → 4096 in 66.5 s against 70.5 s for SwinIR-L, on a busy M3 Max). SwinIR-L stays the default and
+DRCT-L does not ship; the script is kept.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
