@@ -7,7 +7,7 @@
 //  The restoration parts that need no model: the face alignment arithmetic,
 //  the crop and paste-back, the blur score and where the assets come from.
 //  The models themselves were checked against PyTorch by the export scripts
-//  in Tools/ (GFPGAN 55–62 dB, CodeFormer 43–53 dB, Restormer 69–75 dB).
+//  in Tools/ (GFPGAN 55–62 dB, CodeFormer 44–57 dB, Restormer 69–75 dB).
 //
 
 import CoreGraphics
@@ -124,13 +124,14 @@ struct BlurMeasureTests {
 @Suite("Restoration assets")
 struct RestoreCatalogTests {
 
-    @Test("GFPGAN and Restormer come from arraypress, pinned; CodeFormer is never published")
+    @Test("Every restore asset comes from arraypress, pinned; CodeFormer is the non-commercial one")
     func publication() {
-        for record in [RestoreCatalog.gfpgan, RestoreCatalog.deblur] {
+        for record in [RestoreCatalog.gfpgan, RestoreCatalog.codeformer, RestoreCatalog.deblur] {
             #expect(record.repository.hasPrefix("arraypress/"))
             #expect(record.revision.count == 40 && record.revision.allSatisfy(\.isHexDigit), "\(record.repository) \(record.revision)")
         }
-        #expect(FaceModel.codeformer.publication == nil && FaceModel.codeformer.isNonCommercial)
-        #expect(FaceModel.gfpgan.publication != nil && !FaceModel.gfpgan.isNonCommercial)
+        #expect(FaceModel.codeformer.publication?.repository == "arraypress/restore-codeformer" && FaceModel.codeformer.isNonCommercial)
+        #expect(FaceModel.gfpgan.publication?.repository == "arraypress/restore-gfpgan" && !FaceModel.gfpgan.isNonCommercial)
+        #expect(RestoreCatalog.codeformer.path == "restore-codeformer-v0.1.0-512-float16.aimodel")
     }
 }

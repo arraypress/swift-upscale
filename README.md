@@ -60,7 +60,7 @@ if (BlurMeasure.score(of: photo) ?? 0) >= Deblurrer.blurThreshold { sharp = try 
 | | Model | Licence | Parity (fp16 vs PyTorch) | Measured |
 |---|---|---|---|---|
 | Faces (default) | GFPGAN v1.4 | Apache-2.0 | 55–62 dB | 40 damaged CelebA-HQ faces: LPIPS 0.627 → 0.355 |
-| Faces (opt-in) | CodeFormer | **NTU S-Lab 1.0 — non-commercial**, never published | 43–53 dB | the same as GFPGAN (0.314 vs 0.316 in PyTorch) |
+| Faces (opt-in) | CodeFormer v0.1.0 | **NTU S-Lab 1.0 — non-commercial** | 44.1 dB min, 57.1 mean | the same as GFPGAN (0.314 vs 0.316 in PyTorch) |
 | Deblur | Restormer, defocus | MIT | 69–75 dB | 12 Kodak, disc r 6: 23.5 → 24.8 dB, LPIPS 0.539 → 0.313 |
 
 - **Faces:** Vision finds each face; five landmarks align it to the FFHQ template (512²); the model
@@ -71,9 +71,11 @@ if (BlurMeasure.score(of: photo) ?? 0) >= Deblurrer.blurThreshold { sharp = try 
 - **Deblur:** 512 px tiles sharing 64 px; it also sharpens what is already sharp (a clean picture came back
   at 28.7 dB of itself), so `BlurMeasure` (Crété-Roffet) gates it: sharp pictures score 0.18–0.30, blurred
   0.36–0.70. ~1 s for 768×512.
-- **CodeFormer** is built on the user's own Mac: `uv run Tools/export_codeformer.py --install` fetches
-  the authors' checkpoint (pinned by sha256), exports it into `~/Library/Application Support/img/` and
-  deletes the checkpoint. `img restore accept` records a person's acceptance of its licence.
+- **CodeFormer** is published, with its licence, at
+  [arraypress/restore-codeformer](https://huggingface.co/arraypress/restore-codeformer) (pinned in
+  `RestoreCatalog.codeformer`). It is NON-COMMERCIAL: fetch it only after a person accepts the NTU S-Lab
+  License 1.0 (`img restore accept` does that for img). `Tools/export_codeformer.py` rebuilds it from the
+  authors' checkpoint (pinned by sha256).
 - **Not adopted:** PMRF (2025, MIT) — LPIPS 0.405 vs GFPGAN's 0.395 on the same faces at ~60 s a face;
   Restormer's motion model and NAFNet (GoPro) — little or no gain on defocus; GFPGAN on the deblurred
   picture — worse (0.338 vs 0.316), so faces are read from the picture before deblurring.

@@ -3,23 +3,23 @@
 # dependencies = ["torch==2.13.0", "spandrel==0.4.1", "spandrel_extra_arches==0.2.0", "numpy", "pillow", "coreai-torch==0.4.4", "coreai-core==1.0.0"]
 # ///
 """CodeFormer (Zhou, Chan, Li, Loy — "Towards Robust Blind Face Restoration with Codebook Lookup Transformer",
-NeurIPS 2022) → restore-codeformer-512-<dtype>.aimodel, built on THIS Mac for THIS user only.
+NeurIPS 2022) → restore-codeformer-v0.1.0-512-<dtype>.aimodel, checked against PyTorch float32.
 
-    uv run Tools/export_codeformer.py [--checkpoint codeformer.pth] [--install] [--keep] [--dtype float16|float32]
+    uv run Tools/export_codeformer.py [--checkpoint codeformer.pth] [--keep] [--dtype float16|float32]
     USE_OS_COREAI=1 uv run Tools/export_codeformer.py --checkpoint codeformer.pth --no-export crop.png …   # parity
 
-LICENCE — read before running. CodeFormer's code and weights are under the NTU S-Lab License 1.0: NON-COMMERCIAL
-use only (research, education, personal); redistribution must keep the licence. So this asset is never uploaded,
-hosted or downloaded by any tool: this script fetches the authors' own checkpoint (github.com/sczhou/CodeFormer/
-releases/download/v0.1.0/codeformer.pth, SHA-256 1009e537…5684b7) when no --checkpoint is given, builds the asset
-here, and deletes the checkpoint it fetched (--keep keeps it). `img restore --face-model codeformer` runs it only after
-a person at a terminal has accepted the licence with `img restore accept` — the script does not accept for you.
+How the asset at huggingface.co/arraypress/restore-codeformer was made; kept so anyone can rebuild it. LICENCE:
+CodeFormer's code and weights are under the NTU S-Lab License 1.0 — NON-COMMERCIAL use only; redistribution
+(modified or not) must reproduce the copyright notice, conditions and disclaimer. The hosted copy carries that
+licence as its LICENSE. `img restore --face-model codeformer` downloads it only after a person at a terminal has
+accepted the licence with `img restore accept`. This script fetches the authors' own checkpoint
+(github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth, SHA-256 1009e537…5684b7) when no
+--checkpoint is given, and deletes it afterwards (--keep keeps it).
 
 One entry point, `main`: `x` [1,3,512,512] RGB in 0…1 — a face aligned to the FFHQ five-point template — and `w`
 [1] the fidelity weight (0 = the codebook's face, 1 = closest to the input; the authors suggest 0.5–0.7) →
 `output` [1,3,512,512] in 0…1 (clamped). Changes for a fixed graph, same arithmetic: the code lookup is argmax +
-one-hot matmul (the authors' softmax + top-1 picks the same index), and the fusion always runs, scaled by `w`.
---install copies the asset to ~/Library/Application Support/img/, where img looks for it."""
+one-hot matmul (the authors' softmax + top-1 picks the same index), and the fusion always runs, scaled by `w`."""
 import argparse, asyncio, hashlib, os, shutil, tempfile, time, urllib.request
 from pathlib import Path
 import numpy as np, torch, torch.nn.functional as F
@@ -32,7 +32,6 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--checkpoint", help="the authors' codeformer.pth (fetched from their release when omitted)")
 ap.add_argument("--dtype", default="float16", choices=["float16", "float32"])
 ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "exports"))
-ap.add_argument("--install", action="store_true", help="copy the asset into ~/Library/Application Support/img/")
 ap.add_argument("--keep", action="store_true", help="keep a fetched checkpoint")
 ap.add_argument("--no-export", action="store_true", help="skip the conversion; check the saved asset")
 ap.add_argument("images", nargs="*", help="512x512 aligned face crops for the parity check")
@@ -96,7 +95,7 @@ class Wrapped(torch.nn.Module):
 
 import coreai.runtime as rt
 out = Path(args.out)
-path = out / f"restore-codeformer-512-{args.dtype}.aimodel"
+path = out / f"restore-codeformer-v0.1.0-512-{args.dtype}.aimodel"
 if not args.no_export:
     from coreai.runtime import AIModelAssetMetadata
     from coreai_torch import TorchConverter, get_decomp_table
@@ -117,7 +116,7 @@ if not args.no_export:
         exported_program=exported, input_names=["x", "w"], output_names=["output"]).to_coreai()
     md = AIModelAssetMetadata()
     md.author = "S. Zhou, K. C. K. Chan, C. Li, C. C. Loy (CodeFormer, S-Lab NTU); Core AI export by Upscale"
-    md.license = "NTU S-Lab License 1.0 (non-commercial); built locally, never redistributed"
+    md.license = "NTU S-Lab License 1.0 — non-commercial use only; Copyright 2022 S-Lab"
     md.model_description = (f"CodeFormer blind face restoration, 512x512, {args.dtype}. Entry 'main': x [1,3,512,512] RGB 0…1, "
                             "an FFHQ-aligned face, and w [1] fidelity -> output, clamped. Source: https://github.com/sczhou/CodeFormer")
     md.creation_date = int(time.time())
@@ -125,12 +124,6 @@ if not args.no_export:
     if path.exists(): shutil.rmtree(path)
     program.save_asset(path, md)
     print(f"saved {path} ({sum(f.stat().st_size for f in path.rglob('*'))/1e6:.0f} MB) in {time.time()-t0:.0f} s", flush=True)
-    if args.install:
-        dest = Path.home() / "Library/Application Support/img" / path.name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists(): shutil.rmtree(dest)
-        shutil.copytree(path, dest)
-        print(f"installed {dest} — img runs it only after a person accepts the licence: `img restore accept`", flush=True)
 
 
 def psnr(a, b):
